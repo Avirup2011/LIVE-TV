@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1220">
+<title>Live Cam by Avirup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0d1220; --panel:#151c30; --panel2:#1d2745; --line:#2c3862;
+    --text:#eef1f9; --mute:#9ba7c8; --tally:#ff4a3d; --ok:#37d6b4; --focus:#ffd45e;
+    --r-lg:24px; --r-md:14px;
+    --head:'Bricolage Grotesque','Segoe UI',Arial,sans-serif; --body:'DM Sans','Segoe UI',Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--ink);color:var(--text);font-family:var(--body);font-size:clamp(16px,1.5vw,24px);line-height:1.5}
+  body{background:radial-gradient(1200px 600px at 12% -10%,#1b2750 0,transparent 60%),var(--ink)}
+  .hidden{display:none !important}
+  .page{min-height:100%;display:flex;flex-direction:column;padding:clamp(16px,3vw,48px)}
+  h1,h2{font-family:var(--head);margin:0;line-height:1.05;letter-spacing:-.02em}
+  p{margin:0}
+
+  /* header: brand on the left, author tag on the right */
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:clamp(20px,4vw,56px)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .mark{width:1.5em;height:1.5em;border-radius:50%;border:.2em solid var(--text);position:relative;flex:none}
+  .mark::after{content:'';position:absolute;inset:22%;border-radius:50%;background:var(--tally)}
+  .word{font-family:var(--head);font-weight:800;font-size:1.3em;letter-spacing:-.01em}
+  .tag{display:inline-flex;align-items:center;gap:.6em;padding:.35em 1em .35em .4em;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--mute);font-size:.85em;white-space:nowrap}
+  .tag b{color:var(--text);font-weight:700}
+  .tagmark{width:1.9em;height:1.9em;border-radius:50%;display:grid;place-items:center;font-family:var(--head);font-weight:800;color:#fff;background:linear-gradient(140deg,var(--tally),#ff8a3d)}
+
+  /* buttons and fields */
+  button,select,input{font:inherit;color:inherit}
+  .btn,.ghost{border-radius:var(--r-md);border:1px solid transparent;padding:.7em 1.3em;min-height:56px;font-weight:700;cursor:pointer}
+  .btn{background:var(--text);color:var(--ink)}
+  .ghost{background:var(--panel2);border-color:var(--line);color:var(--text)}
+  select,input[type=text],input:not([type]),input[type=file]{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-md);padding:.65em .9em;min-height:52px;max-width:100%}
+  input[type=file]::file-selector-button{background:var(--line);color:var(--text);border:0;border-radius:8px;padding:.4em .8em;margin-right:.8em;font:inherit;cursor:pointer}
+  button:focus,select:focus,input:focus,.role:focus{outline:4px solid var(--focus);outline-offset:3px}
+  label{display:flex;flex-direction:column;gap:.35em;color:var(--mute);font-size:.9em}
+
+  /* status pill with a tally light */
+  .pill{display:inline-flex;align-items:center;gap:.7em;padding:.5em 1.1em;border-radius:999px;background:var(--panel2);color:var(--mute);margin-top:14px}
+  .pill:empty{display:none}
+  .pill::before{content:'';width:.7em;height:.7em;border-radius:50%;background:var(--mute);flex:none}
+  .pill.live{color:var(--text)}
+  .pill.live::before{background:var(--tally);box-shadow:0 0 0 5px rgba(255,74,61,.25)}
+
+  /* home */
+  .home-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(24px,4vw,56px)}
+  .home-main h1{font-size:clamp(36px,6.4vw,92px);font-weight:800;max-width:13em}
+  .home-main .lead{color:var(--mute);max-width:34em;margin-top:.8em}
+  .roles{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2vw,28px)}
+  .role{display:flex;flex-direction:column;align-items:flex-start;gap:14px;text-align:left;padding:clamp(20px,2.6vw,36px);border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line);cursor:pointer;min-height:clamp(180px,22vw,300px)}
+  .role:hover{border-color:#4b5b94}
+  .role svg{width:clamp(44px,5vw,72px);height:auto;stroke:var(--text);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .role h2{font-size:clamp(22px,2.8vw,40px);font-weight:700}
+  .role p{color:var(--mute);max-width:26em}
+  .hint{color:var(--mute);font-size:.9em;margin-top:clamp(16px,2vw,28px)}
+
+  /* camera page */
+  .cam-grid{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:clamp(16px,2.4vw,36px);align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(16px,2vw,28px);display:flex;flex-direction:column;gap:16px}
+  .panel h2{font-size:clamp(22px,2.4vw,34px)}
+  .panel .sub{color:var(--mute);margin-top:-8px}
+  #codeInput{font-family:var(--head);font-size:1.8em;font-weight:700;letter-spacing:.35em;text-align:center;width:100%}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row > *{flex:1 1 150px}
+  .stage{position:relative;background:#000;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;display:grid;place-items:center}
+  canvas#out{width:100%;height:100%;object-fit:contain;display:block}
+  video#local{display:none}
+  .onair{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:.55em;padding:.3em .9em;border-radius:999px;background:rgba(13,18,32,.75);font-weight:700;font-size:.85em}
+  .onair::before{content:'';width:.7em;height:.7em;border-radius:50%;background:var(--tally)}
+
+  /* TV waiting screen */
+  #tvWait{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(16px,3vw,48px);background:radial-gradient(1200px 600px at 12% -10%,#1b2750 0,transparent 60%),var(--ink)}
+  .wait-main{flex:1;display:grid;grid-template-columns:1fr 1.2fr;gap:clamp(20px,4vw,64px);align-items:center}
+  .wait-main h1{font-size:clamp(34px,5vw,76px);font-weight:800}
+  .steps{margin:clamp(16px,2vw,28px) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px;counter-reset:s}
+  .steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start;color:var(--mute)}
+  .steps li::before{content:counter(s);flex:none;width:1.9em;height:1.9em;border-radius:50%;display:grid;place-items:center;background:var(--panel2);color:var(--text);font-weight:700}
+  .codebox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(18px,3vw,44px);text-align:center}
+  .codebox .cap{color:var(--mute)}
+  #bigcode{display:flex;justify-content:center;gap:clamp(6px,1vw,16px);margin:clamp(10px,2vw,24px) 0}
+  #bigcode .digit{width:1.15em;height:1.45em;display:grid;place-items:center;font-family:var(--head);font-weight:800;font-size:clamp(40px,8.4vw,128px);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-md);font-variant-numeric:tabular-nums}
+
+  /* TV player and remote-controlled menu */
+  #tvVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #menu{position:fixed;left:0;right:0;bottom:0;padding:6vh 3vw 2.6vh;background:linear-gradient(rgba(13,18,32,0),rgba(13,18,32,.94) 38%);transition:opacity .3s}
+  #menu.off{opacity:0;pointer-events:none}
+  #chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.7vw}
+  #chips button{display:inline-flex;align-items:center;gap:.6em;min-height:56px;padding:.4em 1.1em;border-radius:999px;background:rgba(29,39,69,.92);border:1px solid var(--line);color:var(--text);font-weight:500;cursor:pointer}
+  #chips button.on{border-color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok);font-weight:700}
+  .sw{width:1.15em;height:1.15em;border-radius:50%;border:1px solid rgba(255,255,255,.45);flex:none;display:inline-block}
+  .menu-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:1.6vh;color:var(--mute);font-size:.85em}
+
+  #tplWrap{margin-top:1.4vh}
+  #tplWrap .rowlabel{color:var(--mute);font-size:.8em;margin:0 0 .5vh .3vw}
+  #tplRow{display:flex;gap:.9vw;overflow-x:auto;padding:.6vh .4vw 1vh;scrollbar-width:none}
+  #tplRow::-webkit-scrollbar{display:none}
+  #tplRow button{flex:none;display:flex;flex-direction:column;align-items:center;gap:.35em;padding:.4em;border-radius:var(--r-md);background:rgba(29,39,69,.92);border:1px solid var(--line);color:var(--text);cursor:pointer}
+  #tplRow button.on{border-color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok);font-weight:700}
+  .thumb{width:12vw;min-width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:linear-gradient(135deg,#3a4a80,#6a3a80);display:block;pointer-events:none}
+  .foot-right{display:flex;align-items:center;gap:14px}
+  .fsbtn{position:absolute;right:14px;top:14px;min-height:44px;padding:.3em 1em;border-radius:999px;background:rgba(13,18,32,.75);border:1px solid var(--line);font-weight:700;cursor:pointer}
+  .stage:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;border:0}
+  .stage:-webkit-full-screen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;border:0}
+  @media (max-width:760px){
+    .roles,.cam-grid,.wait-main{grid-template-columns:1fr}
+    .tag{font-size:.75em}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="page">
+  <header class="bar"><div class="brand"><span class="mark"></span><span class="word">Live Cam</span></div><div class="tag"><span class="tagmark">A</span><span>Made by <b>Avirup</b></span></div></header>
+  <main class="home-main">
+    <div>
+      <h1>Your phone is the camera. Your TV is the screen.</h1>
+      <p class="lead">The phone does the camera work and swaps your background. The TV plays the finished video, and you control it from the remote.</p>
+    </div>
+    <div class="roles">
+      <button id="btnCam" class="role">
+        <svg viewBox="0 0 64 64"><rect x="12" y="4" width="40" height="56" rx="8"/><circle cx="32" cy="30" r="9"/><circle cx="32" cy="30" r="3"/><path d="M27 52h10"/></svg>
+        <h2>Use this device as camera</h2>
+        <p>Phone or laptop. It films you, changes the background and sends the video to the TV.</p>
+      </button>
+      <button id="btnView" class="role">
+        <svg viewBox="0 0 64 64"><rect x="4" y="10" width="56" height="36" rx="6"/><path d="M22 56h20M32 46v10"/><path d="M26 22l14 7-14 7z"/></svg>
+        <h2>View live on this device</h2>
+        <p>TV or any big screen. It shows a code, then plays the live video.</p>
+      </button>
+    </div>
+    <p class="hint">On a TV remote, use the arrow keys to move and OK to choose.</p>
+  </main>
+</div>
+
+<!-- CAMERA (phone / laptop) -->
+<div id="camPage" class="page hidden">
+  <header class="bar"><div class="brand"><span class="mark"></span><span class="word">Live Cam</span></div><div class="tag"><span class="tagmark">A</span><span>Made by <b>Avirup</b></span></div></header>
+  <div class="cam-grid">
+    <section class="panel">
+      <h2>Connect to your TV</h2>
+      <p class="sub">Type the 6 digit code shown on the TV.</p>
+      <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+      <button id="btnConnect" class="btn">Connect and start</button>
+      <p id="camStatus" class="pill"></p>
+      <div class="row">
+        <label>Background <select id="bgSel"></select></label>
+        <label>Quality <select id="sizeSel"><option value="640">Fast</option><option value="960" selected>Balanced</option><option value="1280">Sharp</option></select></label>
+      </div>
+      <label>Your own background image <input type="file" id="bgFile" accept="image/*"></label>
+      <label>Your own background video <input type="file" id="bgVidFile" accept="video/*"></label>
+      <div class="row">
+        <button id="btnFlip" class="ghost">Switch front or back camera</button>
+        <button id="backCam" class="ghost">Back</button>
+      </div>
+    </section>
+    <section class="stage">
+      <canvas id="out" width="960" height="540"></canvas>
+      <span id="onair" class="onair hidden">On air</span>
+      <button id="btnFsCam" class="fsbtn">Full screen</button>
+      <video id="local" autoplay muted playsinline></video>
+    </section>
+  </div>
+</div>
+
+<!-- VIEWER (TV) -->
+<div id="viewPage" class="hidden">
+  <div id="tvWait">
+    <header class="bar"><div class="brand"><span class="mark"></span><span class="word">Live Cam</span></div><div class="tag"><span class="tagmark">A</span><span>Made by <b>Avirup</b></span></div></header>
+    <div class="wait-main">
+      <div>
+        <h1>Connect your camera</h1>
+        <ol class="steps">
+          <li>Open this page on your phone.</li>
+          <li>Tap Use this device as camera.</li>
+          <li>Type the code from this screen.</li>
+        </ol>
+      </div>
+      <div class="codebox">
+        <p class="cap">Your code</p>
+        <div id="bigcode"></div>
+        <p id="tvStatus" class="pill">Starting...</p>
+      </div>
+    </div>
+  </div>
+  <video id="tvVideo" class="hidden" autoplay muted playsinline></video>
+  <div id="menu" class="off">
+    <div id="chips"></div>
+    <div id="tplWrap" class="hidden"><p class="rowlabel">Templates</p><div id="tplRow"></div></div>
+    <div class="menu-foot"><span>Arrows to choose, OK to apply, F for full screen, Back to leave</span><button id="btnFs" class="ghost">Full screen</button><div class="tag"><span class="tagmark">A</span><span>Made by <b>Avirup</b></span></div></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var PREFIX = 'mylivecam-tv-';
+var PEER_CONFIG = { config: { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }
+]}};
+var BG_LIST = [
+  ['Original', 'none'], ['Blur', 'blur'],
+  ['Green', 'color:#00b140'], ['Blue', 'color:#1e5bff'], ['Dark', 'color:#101018'],
+  ['Sunset', 'grad:sunset'], ['Ocean', 'grad:ocean'], ['Night', 'grad:night'], ['Office', 'grad:office'], ['Forest', 'grad:forest']
+];
+var GRADS = {
+  sunset: ['#ff9a3c', '#c2185b', '#4a148c'], ocean: ['#4fd1ff', '#1565c0', '#0d1b4a'],
+  night: ['#1a237e', '#0b1030', '#000000'], office: ['#f5f5f5', '#cfd8dc', '#90a4ae'], forest: ['#a5d6a7', '#388e3c', '#1b5e20']
+};
+var cfg = { bg: 'blur', image: null, cut: 0.5 };
+
+/* ---------- navigation (works with touch, mouse and TV remote) ---------- */
+var page = 'home';
+function show(id) {
+  ['home', 'camPage', 'viewPage'].forEach(function (p) { $(p).classList.add('hidden'); });
+  $(id).classList.remove('hidden'); page = id;
+  var first = $(id).querySelector('button'); if (first && id === 'home') first.focus();
+}
+var menuTimer = null;
+setTimeout(function () { $('btnFs').onclick = function () { toggleFs(document.documentElement); }; $('tvVideo').ondblclick = function () { toggleFs(document.documentElement); }; $('btnFsCam').onclick = function () { toggleFs(document.querySelector('.stage')); }; }, 0);
+function showMenu() {
+  $('menu').classList.remove('off');
+  clearTimeout(menuTimer);
+  menuTimer = setTimeout(function () { $('menu').classList.add('off'); if (document.activeElement) document.activeElement.blur(); }, 6000);
+}
+function goHome() {
+  if (viewPeer) { try { viewPeer.destroy(); } catch (e) {} viewPeer = null; }
+  if (camPeer) { try { camPeer.destroy(); } catch (e) {} camPeer = null; }
+  running = false; show('home');
+}
+document.addEventListener('keydown', function (e) {
+  var k = e.keyCode, tag = (document.activeElement && document.activeElement.tagName) || '';
+  if ([27, 10009, 461, 166, 8].indexOf(k) >= 0 && tag !== 'INPUT') { if (page !== 'home') { goHome(); e.preventDefault(); } return; }
+  if (page === 'viewPage') {
+    if (k === 70) { toggleFs(document.documentElement); return; }
+    var wasHidden = $('menu').classList.contains('off'); showMenu();
+    var btns = Array.prototype.slice.call($('menu').querySelectorAll('button'));
+    var i = btns.indexOf(document.activeElement);
+    if (wasHidden && i < 0) { var act = $('menu').querySelector('button.on') || btns[0]; if (act) focusBtn(act); e.preventDefault(); return; }
+    if (k === 37 || k === 38) { focusBtn(btns[(i - 1 + btns.length) % btns.length]); e.preventDefault(); }
+    if (k === 39 || k === 40) { focusBtn(btns[(i + 1) % btns.length]); e.preventDefault(); }
+    return;
+  }
+  if (tag === 'INPUT' || tag === 'SELECT') return;
+  var vis = Array.prototype.slice.call($(page).querySelectorAll('button')), j = vis.indexOf(document.activeElement);
+  if (!vis.length) return;
+  if (k === 37 || k === 38) { vis[(j - 1 + vis.length) % vis.length].focus(); e.preventDefault(); }
+  if (k === 39 || k === 40) { vis[(j + 1) % vis.length].focus(); e.preventDefault(); }
+});
+$('btnCam').onclick = function () { show('camPage'); getTemplates(addTplOptions); };
+$('backCam').onclick = function () { goHome(); };
+$('btnView').onclick = startViewer;
+
+/* =====================================================================
+   VIEWER (TV)
+   ===================================================================== */
+var viewPeer = null, dataConn = null;
+function toggleFs(el) {
+  var d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+  var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (fn) { try { fn.call(el); } catch (e) {} }
+}
+function focusBtn(b) { if (!b) return; b.focus(); try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+
+// Templates: put 1.mp4, 2.mp4, 3.mp4 ... next to this page and they are found automatically
+var tplCache = null;
+function getTemplates(done) {
+  if (tplCache) { done(tplCache); return; }
+  var found = [], pending = 60;
+  for (var n = 1; n <= 60; n++) (function (n) {
+    fetch(n + '.mp4', { method: 'HEAD' }).then(function (r) {
+      var ct = r.headers.get('content-type') || '';
+      if (r.ok && ct.indexOf('text/html') < 0) found.push(n);
+    }).catch(function () {}).then(function () {
+      if (--pending === 0) { tplCache = found.sort(function (a, b) { return a - b; }); done(tplCache); }
+    });
+  })(n);
+}
+function buildTemplateRow(list) {
+  var row = $('tplRow'); row.innerHTML = '';
+  $('tplWrap').classList.toggle('hidden', !list.length);
+  list.forEach(function (n) {
+    var b = document.createElement('button'), v = 'tpl:' + n;
+    b.setAttribute('data-bg', v); if (v === cfg.bg) b.className = 'on';
+    b.innerHTML = '<video class="thumb" src="' + n + '.mp4#t=0.5" preload="metadata" muted playsinline></video><span>Template ' + n + '</span>';
+    b.onclick = function () { setTvBg(v); };
+    row.appendChild(b);
+  });
+}
+function swStyle(v) {
+  if (v === 'none') return 'background:repeating-conic-gradient(#8a93ad 0 25%,#dfe3ee 0 50%) 50%/8px 8px';
+  if (v === 'blur') return 'background:radial-gradient(circle at 30% 30%,#fff,#7aa2ff 60%,#3a4a80)';
+  if (v.indexOf('color:') === 0) return 'background:' + v.slice(6);
+  if (v.indexOf('grad:') === 0) return 'background:linear-gradient(' + (GRADS[v.slice(5)] || GRADS.night).join(',') + ')';
+  return '';
+}
+function renderCode(code) {
+  var box = $('bigcode'); box.innerHTML = '';
+  String(code).split('').forEach(function (ch) { var d = document.createElement('span'); d.className = 'digit'; d.textContent = ch; box.appendChild(d); });
+}
+function buildMenu() {
+  var m = $('chips'); m.innerHTML = '';
+  BG_LIST.forEach(function (it) {
+    var b = document.createElement('button'); b.innerHTML = '<i class="sw" style="' + swStyle(it[1]) + '"></i><span>' + it[0] + '</span>'; b.setAttribute('data-bg', it[1]);
+    if (it[1] === cfg.bg) b.className = 'on';
+    b.onclick = function () { setTvBg(it[1]); };
+    m.appendChild(b);
+  });
+}
+function markActive() {
+  Array.prototype.forEach.call($('menu').querySelectorAll('button[data-bg]'), function (b) {
+    b.className = b.getAttribute('data-bg') === cfg.bg ? 'on' : '';
+  });
+}
+function setTvBg(v) {
+  cfg.bg = v; markActive();
+  if (dataConn && dataConn.open) dataConn.send({ bg: v });
+}
+function startViewer() {
+  show('viewPage'); buildMenu(); getTemplates(buildTemplateRow);
+  $('tvVideo').classList.add('hidden'); $('tvWait').classList.remove('hidden');
+  var code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+  renderCode(code); $('tvStatus').textContent = 'Starting...';
+  viewPeer = new Peer(PREFIX + code, PEER_CONFIG);
+  viewPeer.on('open', function () { $('tvStatus').textContent = 'Waiting for camera...'; });
+  viewPeer.on('connection', function (c) {
+    dataConn = c;
+    c.on('open', function () { c.send({ bg: cfg.bg }); });
+    c.on('data', function (d) { if (d && d.bg) { cfg.bg = d.bg; markActive(); } });
+  });
+  viewPeer.on('call', function (call) {
+    call.answer();
+    call.on('stream', function (s) {
+      var v = $('tvVideo'); v.srcObject = s; v.classList.remove('hidden'); $('tvWait').classList.add('hidden');
+      try { v.play(); } catch (e) {}
+      call.peerConnection.getReceivers().forEach(function (r) {
+        try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0; if ('playoutDelayHint' in r) r.playoutDelayHint = 0; } catch (e) {}
+      });
+      showMenu();
+    });
+    call.on('close', function () { $('tvVideo').classList.add('hidden'); $('tvWait').classList.remove('hidden'); $('tvStatus').textContent = 'Camera disconnected. Waiting...'; });
+  });
+  viewPeer.on('error', function (e) {
+    if (e.type === 'unavailable-id') { try { viewPeer.destroy(); } catch (x) {} startViewer(); }
+    else $('tvStatus').textContent = 'Error: ' + e.type;
+  });
+}
+
+/* =====================================================================
+   CAMERA (phone): camera -> AI cutout -> canvas -> sent to the TV
+   ===================================================================== */
+var camPeer = null, camConn = null, localStream = null, facing = 'user', seg = null, running = false;
+var out = $('out'), ctx = out.getContext('2d');
+var maskCv = document.createElement('canvas'), mctx = maskCv.getContext('2d');
+var small = document.createElement('canvas'), sctx = small.getContext('2d');
+var maskImg = null, prev = null, maskReady = false, bgImg = null;
+var bgVid = document.createElement('video');
+bgVid.muted = true; bgVid.loop = true; bgVid.setAttribute('playsinline', ''); bgVid.setAttribute('muted', ''); bgVid.preload = 'auto';
+function playBgVid() { try { var pr = bgVid.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+function setBg(v) {
+  cfg.bg = v;
+  if ($('bgSel').value !== v) $('bgSel').value = v;
+  if (v.indexOf('tpl:') === 0) {
+    var src = v.slice(4) + '.mp4';
+    if (bgVid.getAttribute('data-src') !== src) { bgVid.setAttribute('data-src', src); bgVid.src = src; }
+    playBgVid();
+  } else if (v === 'myvideo') playBgVid();
+}
+function addTplOptions(list) {
+  Array.prototype.slice.call($('bgSel').querySelectorAll('option[data-tpl]')).forEach(function (o) { o.parentNode.removeChild(o); });
+  list.forEach(function (n) {
+    var o = document.createElement('option'); o.value = 'tpl:' + n; o.textContent = 'Template ' + n; o.setAttribute('data-tpl', '1'); $('bgSel').appendChild(o);
+  });
+}
+
+BG_LIST.concat([['My image', 'image'], ['My video', 'myvideo']]).forEach(function (it) {
+  var o = document.createElement('option'); o.value = it[1]; o.textContent = it[0]; $('bgSel').appendChild(o);
+});
+$('bgSel').value = cfg.bg;
+$('bgSel').onchange = function () { setBg($('bgSel').value); if (camConn && camConn.open) camConn.send({ bg: cfg.bg }); };
+$('bgFile').onchange = function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  var img = new Image(); img.onload = function () { bgImg = img; setBg('image'); if (camConn && camConn.open) camConn.send({ bg: 'image' }); };
+  img.src = URL.createObjectURL(f);
+};
+$('bgVidFile').onchange = function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  bgVid.setAttribute('data-src', 'my'); bgVid.src = URL.createObjectURL(f);
+  setBg('myvideo'); if (camConn && camConn.open) camConn.send({ bg: 'myvideo' });
+};
+$('sizeSel').onchange = setSize;
+$('btnFlip').onclick = function () { facing = facing === 'user' ? 'environment' : 'user'; openCam().catch(function () {}); };
+function status(t) { var el = $('camStatus'), live = t.indexOf('\u2714') >= 0; el.textContent = t; el.className = 'pill' + (live ? ' live' : ''); $('onair').classList.toggle('hidden', !live); }
+
+function openCam() {
+  if (localStream) localStream.getTracks().forEach(function (t) { t.stop(); });
+  return navigator.mediaDevices.getUserMedia({
+    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false
+  }).then(function (s) { localStream = s; $('local').srcObject = s; return $('local').play().catch(function () {}); });
+}
+function setSize() {
+  var v = $('local'), vw = v.videoWidth || 1280, vh = v.videoHeight || 720, k = Math.min(1, parseInt($('sizeSel').value, 10) / vw);
+  out.width = Math.round(vw * k); out.height = Math.round(vh * k);
+}
+
+function getSegmenter() {
+  return import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs').then(function (mp) {
+    return mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm').then(function (vision) {
+      var base = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+      function make(delegate) {
+        return mp.ImageSegmenter.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: base, delegate: delegate },
+          runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false });
+      }
+      return make('GPU').catch(function () { return make('CPU'); });
+    });
+  });
+}
+
+var rect = null, usedRect = null, maskRect = null, lostFrames = 0, resetPrev = false;
+var segCv = document.createElement('canvas'), segCtx = segCv.getContext('2d');
+var SEG_LONG = { 640: 288, 960: 384, 1280: 512 };   // size of the picture given to the AI (long side)
+
+function clampRect(x, y, w, h, vw, vh) {
+  x = Math.max(0, x); y = Math.max(0, y); w = Math.min(vw - x, w); h = Math.min(vh - y, h);
+  return { x: x, y: y, w: w, h: h };
+}
+
+function updateMask(result) {
+  var cm = result.confidenceMasks, m = cm[0], mw = m.width, mh = m.height;
+  var bg = m.getAsFloat32Array(), hair = cm.length > 1 ? cm[1].getAsFloat32Array() : null;
+  if (maskCv.width !== mw || maskCv.height !== mh) { maskCv.width = mw; maskCv.height = mh; maskImg = mctx.createImageData(mw, mh); prev = null; }
+  if (!prev || prev.length !== mw * mh || resetPrev) { prev = new Float32Array(mw * mh); resetPrev = false; }
+  var c = cfg.cut, d = maskImg.data, minX = mw, maxX = -1, minY = mh, maxY = -1, count = 0;
+  for (var y = 0, i = 0, j = 3; y < mh; y++) {
+    for (var x = 0; x < mw; x++, i++, j += 4) {
+      var soft = 1 - bg[i], t = Math.min(1, Math.max(0, (soft - (c - 0.18)) / 0.36)), sharp = t * t * (3 - 2 * t);
+      var hw = hair ? Math.min(1, hair[i] * 3) : 0;
+      var cur = sharp * (1 - hw) + Math.min(1, soft * 1.1) * hw;          // hair keeps soft, see-through wisps
+      var diff = Math.abs(cur - prev[i]);
+      prev[i] += (cur - prev[i]) * (diff > 0.1 ? 1 : 0.5);                // follows movement instantly
+      var a = prev[i]; d[j] = a * 255; d[j - 1] = d[j - 2] = d[j - 3] = 255;
+      if (a > 0.5) { count++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    }
+  }
+  mctx.putImageData(maskImg, 0, 0);
+  maskRect = usedRect; maskReady = true;
+  updateRect(mw, mh, minX, maxX, minY, maxY, count);
+}
+
+// the AI looks at a zoomed-in crop around the person, so hair and hands get far more detail
+function updateRect(mw, mh, minX, maxX, minY, maxY, count) {
+  var u = usedRect, v = $('local'), vw = v.videoWidth, vh = v.videoHeight;
+  if (!u || !vw) return;
+  if (count < mw * mh * 0.004) { if (++lostFrames > 20 && rect) { rect = null; resetPrev = true; } return; }   // nobody found: look at the whole picture
+  lostFrames = 0;
+  var x0 = u.x + minX / mw * u.w, x1 = u.x + (maxX + 1) / mw * u.w, y0 = u.y + minY / mh * u.h, y1 = u.y + (maxY + 1) / mh * u.h;
+  var px = (x1 - x0) * 0.22 + vw * 0.03, py = (y1 - y0) * 0.22 + vh * 0.03;
+  var need = clampRect(x0 - px, y0 - py, x1 - x0 + 2 * px, y1 - y0 + 2 * py, vw, vh);
+  if (!rect) { if (need.w * need.h < vw * vh * 0.7) { rect = clampRect(need.x - need.w * 0.08, need.y - need.h * 0.08, need.w * 1.16, need.h * 1.16, vw, vh); resetPrev = true; } return; }
+  var e = 0.02;
+  var tl = minX < mw * e && u.x > 1, tr = maxX > mw * (1 - e) && u.x + u.w < vw - 1;
+  var tt = minY < mh * e && u.y > 1, tb = maxY > mh * (1 - e) && u.y + u.h < vh - 1;
+  if (tl || tr || tt || tb) {                       // person touches the crop border: grow only that side
+    var gx0 = rect.x - (tl ? rect.w * 0.25 : 0), gx1 = rect.x + rect.w + (tr ? rect.w * 0.25 : 0);
+    var gy0 = rect.y - (tt ? rect.h * 0.25 : 0), gy1 = rect.y + rect.h + (tb ? rect.h * 0.25 : 0);
+    rect = clampRect(gx0, gy0, gx1 - gx0, gy1 - gy0, vw, vh); resetPrev = true; return;
+  }
+  var inside = need.x >= rect.x - 1 && need.y >= rect.y - 1 && need.x + need.w <= rect.x + rect.w + 1 && need.y + need.h <= rect.y + rect.h + 1;
+  var tooBig = rect.w * rect.h > need.w * need.h * 2.2;
+  if (!inside || tooBig) { rect = clampRect(need.x - need.w * 0.08, need.y - need.h * 0.08, need.w * 1.16, need.h * 1.16, vw, vh); resetPrev = true; }
+}
+
+function paintBg(w, h, video) {
+  var mode = cfg.bg;
+  if (mode === 'blur') {
+    var sw = Math.max(16, w >> 4), sh = Math.max(9, h >> 4);
+    if (small.width !== sw) { small.width = sw; small.height = sh; }
+    sctx.drawImage(video, 0, 0, sw, sh); ctx.drawImage(small, 0, 0, w, h);
+  } else if (mode.indexOf('color:') === 0) { ctx.fillStyle = mode.slice(6); ctx.fillRect(0, 0, w, h); }
+  else if (mode.indexOf('grad:') === 0) {
+    var st = GRADS[mode.slice(5)] || GRADS.night, g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, st[0]); g.addColorStop(0.5, st[1]); g.addColorStop(1, st[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  } else if (mode === 'image' && bgImg) {
+    var s = Math.max(w / bgImg.width, h / bgImg.height), iw = bgImg.width * s, ih = bgImg.height * s;
+    ctx.drawImage(bgImg, (w - iw) / 2, (h - ih) / 2, iw, ih);
+  } else if ((mode.indexOf('tpl:') === 0 || mode === 'myvideo') && bgVid.readyState >= 2 && bgVid.videoWidth) {
+    var vs = Math.max(w / bgVid.videoWidth, h / bgVid.videoHeight), vw2 = bgVid.videoWidth * vs, vh2 = bgVid.videoHeight * vs;
+    ctx.drawImage(bgVid, (w - vw2) / 2, (h - vh2) / 2, vw2, vh2);
+  } else { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, w, h); }
+}
+function composite(video) {
+  var w = out.width, h = out.height;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.clearRect(0, 0, w, h);
+  if (cfg.bg === 'none' || !maskReady) { ctx.drawImage(video, 0, 0, w, h); ctx.restore(); return; }
+  var vw = video.videoWidth || w, vh = video.videoHeight || h, sx = w / vw, sy = h / vh, r = maskRect || { x: 0, y: 0, w: vw, h: vh };
+  ctx.drawImage(maskCv, r.x * sx, r.y * sy, r.w * sx, r.h * sy);
+  ctx.globalCompositeOperation = 'source-in'; ctx.drawImage(video, 0, 0, w, h);
+  ctx.globalCompositeOperation = 'destination-over'; paintBg(w, h, video);
+  ctx.restore();
+}
+function loop() {
+  var v = $('local'), last = -1;
+  function tick() {
+    if (!running) return;
+    if (v.readyState >= 2 && v.currentTime !== last) {
+      last = v.currentTime;
+      if (cfg.bg !== 'none' && seg) {
+        try {
+          var vw = v.videoWidth, vh = v.videoHeight, r = rect || { x: 0, y: 0, w: vw, h: vh };
+          var lg = SEG_LONG[$('sizeSel').value] || 384, k = lg / Math.max(r.w, r.h);
+          var cw = Math.max(32, Math.round(r.w * k)), ch = Math.max(32, Math.round(r.h * k));
+          if (segCv.width !== cw || segCv.height !== ch) { segCv.width = cw; segCv.height = ch; }
+          segCtx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, cw, ch);
+          usedRect = { x: r.x, y: r.y, w: r.w, h: r.h };
+          seg.segmentForVideo(segCv, performance.now(), updateMask);
+        } catch (e) {}
+      }
+      composite(v);
+    }
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+$('btnConnect').onclick = function () {
+  if (cfg.bg.indexOf('tpl:') === 0 || cfg.bg === 'myvideo') playBgVid();
+  var code = $('codeInput').value.replace(/\D/g, '');
+  if (code.length !== 6) { status('Enter the 6 digit code shown on the TV'); return; }
+  status('Starting camera...');
+  openCam().then(function () {
+    status('Loading AI...');
+    return getSegmenter().then(function (s) { seg = s; }).catch(function () { seg = null; cfg.bg = 'none'; $('bgSel').value = 'none'; status('AI could not load, sending plain video'); });
+  }).then(function () {
+    setSize(); running = true; loop();
+    var stream = out.captureStream(30);
+    camPeer = new Peer(undefined, PEER_CONFIG);
+    camPeer.on('open', function () {
+      camConn = camPeer.connect(PREFIX + code, { reliable: true });
+      camConn.on('open', function () { camConn.send({ bg: cfg.bg }); });
+      camConn.on('data', function (d) { if (d && d.bg) setBg(d.bg); });   // TV remote changes the background
+      var call = camPeer.call(PREFIX + code, stream);
+      setTimeout(function () {
+        try {
+          call.peerConnection.getSenders().forEach(function (s) {
+            if (!s.track || s.track.kind !== 'video') return;
+            var p = s.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+            p.encodings[0].maxBitrate = 4000000; s.setParameters(p);
+          });
+        } catch (e) {}
+      }, 1000);
+      status('Sending to the TV ✔');
+      call.on('close', function () { status('TV disconnected'); });
+    });
+    camPeer.on('error', function (e) { status('Error: ' + e.type + ' (check the code)'); });
+  }).catch(function (e) { status('Camera blocked: ' + e.message); });
+};
+</script>
+</body>
+</html>
