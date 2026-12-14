@@ -19,6 +19,7 @@
   html,body{margin:0;height:100%;background:var(--ink);color:var(--text);font-family:var(--body);font-size:clamp(16px,1.5vw,24px);line-height:1.5}
   body{background:radial-gradient(1200px 600px at 12% -10%,#1b2750 0,transparent 60%),var(--ink)}
   .hidden{display:none !important}
+  label:has(#bgSel),label:has(#bgFile),label:has(#bgVidFile),#chips,#tplWrap{display:none !important}
   .page{min-height:100%;display:flex;flex-direction:column;padding:clamp(16px,3vw,48px)}
   h1,h2{font-family:var(--head);margin:0;line-height:1.05;letter-spacing:-.02em}
   p{margin:0}
@@ -42,6 +43,8 @@
   input[type=file]::file-selector-button{background:var(--line);color:var(--text);border:0;border-radius:8px;padding:.4em .8em;margin-right:.8em;font:inherit;cursor:pointer}
   button:focus,select:focus,input:focus,.role:focus{outline:4px solid var(--focus);outline-offset:3px}
   label{display:flex;flex-direction:column;gap:.35em;color:var(--mute);font-size:.9em}
+  label.chk{flex-direction:row;align-items:center;gap:.7em;min-height:44px;color:var(--text);cursor:pointer}
+  input[type=checkbox]{width:1.3em;height:1.3em;accent-color:var(--ok);flex:none}
 
   /* status pill with a tally light */
   .pill{display:inline-flex;align-items:center;gap:.7em;padding:.5em 1.1em;border-radius:999px;background:var(--panel2);color:var(--mute);margin-top:14px}
@@ -49,6 +52,13 @@
   .pill::before{content:'';width:.7em;height:.7em;border-radius:50%;background:var(--mute);flex:none}
   .pill.live{color:var(--text)}
   .pill.live::before{background:var(--tally);box-shadow:0 0 0 5px rgba(255,74,61,.25)}
+
+  /* hand and arm tracking readout */
+  .handinfo{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-md);padding:.7em 1em;min-height:3.4em;color:var(--mute);font-size:.95em;line-height:1.7}
+  .handinfo b{color:var(--text)}
+  .handinfo .on{color:var(--ok);font-weight:700}
+  .handinfo .off{color:#6c789c}
+  #handBadge{position:fixed;right:3vw;top:3vh;z-index:5;padding:.45em 1.1em;border-radius:999px;background:rgba(13,18,32,.8);border:1px solid var(--line);font-weight:700}
 
   /* home */
   .home-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(24px,4vw,56px)}
@@ -124,13 +134,13 @@
   <main class="home-main">
     <div>
       <h1>Your phone is the camera. Your TV is the screen.</h1>
-      <p class="lead">The phone does the camera work and swaps your background. The TV plays the finished video, and you control it from the remote.</p>
+      <p class="lead">The phone does the camera work, swaps your background and tracks your hands, fingers, forearms and elbows. The TV plays the finished video, and you control it from the remote.</p>
     </div>
     <div class="roles">
       <button id="btnCam" class="role">
         <svg viewBox="0 0 64 64"><rect x="12" y="4" width="40" height="56" rx="8"/><circle cx="32" cy="30" r="9"/><circle cx="32" cy="30" r="3"/><path d="M27 52h10"/></svg>
         <h2>Use this device as camera</h2>
-        <p>Phone or laptop. It films you, changes the background and sends the video to the TV.</p>
+        <p>Phone or laptop. It films you, changes the background, tracks your hands and arms and sends the video to the TV.</p>
       </button>
       <button id="btnView" class="role">
         <svg viewBox="0 0 64 64"><rect x="4" y="10" width="56" height="36" rx="6"/><path d="M22 56h20M32 46v10"/><path d="M26 22l14 7-14 7z"/></svg>
@@ -158,6 +168,14 @@
       </div>
       <label>Your own background image <input type="file" id="bgFile" accept="image/*"></label>
       <label>Your own background video <input type="file" id="bgVidFile" accept="video/*"></label>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="mirrorOn" checked> Mirror camera (selfie view)</label>
+        <label class="chk"><input type="checkbox" id="handOn" checked> Hand and finger tracking</label>
+        <label class="chk"><input type="checkbox" id="armOn" checked> Elbow and forearm tracking</label>
+        <label class="chk"><input type="checkbox" id="handDraw" checked> Show hand and arm skeleton</label>
+        <label class="chk"><input type="checkbox" id="handCtl"> Swipe hand to change background</label>
+      </div>
+      <div id="handInfo" class="handinfo">Show your hand and arm to the camera.</div>
       <div class="row">
         <button id="btnFlip" class="ghost">Switch front or back camera</button>
         <button id="backCam" class="ghost">Back</button>
@@ -193,6 +211,7 @@
     </div>
   </div>
   <video id="tvVideo" class="hidden" autoplay muted playsinline></video>
+  <div id="handBadge" class="hidden"></div>
   <div id="menu" class="off">
     <div id="chips"></div>
     <div id="tplWrap" class="hidden"><p class="rowlabel">Templates</p><div id="tplRow"></div></div>
@@ -200,9 +219,59 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<div id="ytWin" class="hidden" style="position:fixed;top:4vh;left:4vw;right:4vw;bottom:4vh;z-index:20;background:#000;border:2px solid #2c3862;border-radius:18px;overflow:hidden">
+  <iframe
+    id="ytVid"
+    width="100%"
+    height="100%"
+    src=""
+    title="YouTube Live"
+    frameborder="0"
+    allow="autoplay; encrypted-media; picture-in-picture; web-share"
+    allowfullscreen
+    referrerpolicy="strict-origin-when-cross-origin"
+    style="border:0">
+  </iframe>
+</div><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
+var ytOpen = false, ytLastT = 0, abpHover = false, abpImg = new Image();
+abpImg.src = 'abp.jpg';
+var ABP = { x: 0.84, y: 0.03, w: 0.14, h: 0.24 };   // button place: top right corner
+function setYT(on) {
+  ytOpen = on;
+  ytLastT = performance.now();
+
+  if (page !== 'viewPage') return;
+
+  var win = $('ytWin');
+  var v = $('ytVid');
+
+  if (on) {
+    v.src = 'https://www.youtube.com/embed/xoL0FzGhw18?autoplay=1&mute=1';
+    win.classList.remove('hidden');
+  } else {
+    v.src = '';
+    win.classList.add('hidden');
+  }
+}
+function phoneYT(on) {
+  setYT(on); lastSwipeT = performance.now();
+  if (camConn && camConn.open) camConn.send({ yt: on ? 1 : 0 });
+}
+function drawAbp() {
+  var w = out.width, h = out.height, x = ABP.x * w, y = ABP.y * h, bw = ABP.w * w, bh = ABP.h * h;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 8;
+  if (abpImg.complete && abpImg.naturalWidth) ctx.drawImage(abpImg, x, y, bw, bh);
+  else {
+    ctx.fillStyle = '#d32f2f'; ctx.fillRect(x, y, bw, bh);
+    ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(bh * 0.4) + 'px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ABP', x + bw / 2, y + bh / 2);
+  }
+  ctx.shadowBlur = 0; ctx.strokeStyle = (ytOpen || abpHover) ? '#37d6b4' : '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(x, y, bw, bh);
+  ctx.restore();
+}
 var PREFIX = 'mylivecam-tv-';
 var PEER_CONFIG = { config: { iceServers: [
   { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }
@@ -233,6 +302,7 @@ function showMenu() {
   menuTimer = setTimeout(function () { $('menu').classList.add('off'); if (document.activeElement) document.activeElement.blur(); }, 6000);
 }
 function goHome() {
+  setYT(false);
   if (viewPeer) { try { viewPeer.destroy(); } catch (e) {} viewPeer = null; }
   if (camPeer) { try { camPeer.destroy(); } catch (e) {} camPeer = null; }
   running = false; show('home');
@@ -242,6 +312,7 @@ document.addEventListener('keydown', function (e) {
   if ([27, 10009, 461, 166, 8].indexOf(k) >= 0 && tag !== 'INPUT') { if (page !== 'home') { goHome(); e.preventDefault(); } return; }
   if (page === 'viewPage') {
     if (k === 70) { toggleFs(document.documentElement); return; }
+    if (k === 89) { setYT(!ytOpen); return; }
     var wasHidden = $('menu').classList.contains('off'); showMenu();
     var btns = Array.prototype.slice.call($('menu').querySelectorAll('button'));
     var i = btns.indexOf(document.activeElement);
@@ -326,6 +397,21 @@ function setTvBg(v) {
   cfg.bg = v; markActive();
   if (dataConn && dataConn.open) dataConn.send({ bg: v });
 }
+
+// badge on the TV: shows what the camera sees (hands and arms)
+var badgeTimer = null;
+function showHud(h) {
+  var el = $('handBadge');
+  var hs = (h && h.hands) || [], as = (h && h.arms) || [];
+  if (!hs.length && !as.length) { el.classList.add('hidden'); return; }
+  var parts = hs.map(function (x) { return x.h + ': ' + x.g; });
+  as.forEach(function (a) { parts.push(a.s + ' arm' + (a.e != null ? ' ' + a.e + '\u00B0' : '') + ' ' + a.f); });
+  var txt = parts.join('   |   ');
+  if (h.swipe) txt += '   |   Swipe ' + h.swipe;
+  el.textContent = txt; el.classList.remove('hidden');
+  clearTimeout(badgeTimer); badgeTimer = setTimeout(function () { el.classList.add('hidden'); }, 1500);
+}
+
 function startViewer() {
   show('viewPage'); buildMenu(); getTemplates(buildTemplateRow);
   $('tvVideo').classList.add('hidden'); $('tvWait').classList.remove('hidden');
@@ -336,7 +422,12 @@ function startViewer() {
   viewPeer.on('connection', function (c) {
     dataConn = c;
     c.on('open', function () { c.send({ bg: cfg.bg }); });
-    c.on('data', function (d) { if (d && d.bg) { cfg.bg = d.bg; markActive(); } });
+    c.on('data', function (d) {
+      if (!d) return;
+      if (d.bg) { cfg.bg = d.bg; markActive(); }
+      if (d.hud) showHud(d.hud);
+      if (d.yt !== undefined) setYT(!!d.yt);
+    });
   });
   viewPeer.on('call', function (call) {
     call.answer();
@@ -359,11 +450,12 @@ function startViewer() {
 /* =====================================================================
    CAMERA (phone): camera -> AI cutout -> canvas -> sent to the TV
    ===================================================================== */
-var camPeer = null, camConn = null, localStream = null, facing = 'user', seg = null, running = false;
+var camPeer = null, camConn = null, localStream = null, facing = 'user', seg = null, hand = null, pose = null, handRoi = null, running = false;
 var out = $('out'), ctx = out.getContext('2d');
 var maskCv = document.createElement('canvas'), mctx = maskCv.getContext('2d');
 var small = document.createElement('canvas'), sctx = small.getContext('2d');
 var maskImg = null, prev = null, maskReady = false, bgImg = null;
+var MIR = true;   // mirror (selfie view): refreshed from the checkbox on every frame
 var bgVid = document.createElement('video');
 bgVid.muted = true; bgVid.loop = true; bgVid.setAttribute('playsinline', ''); bgVid.setAttribute('muted', ''); bgVid.preload = 'auto';
 function playBgVid() { try { var pr = bgVid.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
@@ -399,13 +491,18 @@ $('bgVidFile').onchange = function (e) {
   setBg('myvideo'); if (camConn && camConn.open) camConn.send({ bg: 'myvideo' });
 };
 $('sizeSel').onchange = setSize;
-$('btnFlip').onclick = function () { facing = facing === 'user' ? 'environment' : 'user'; openCam().catch(function () {}); };
+$('btnFlip').onclick = function () {
+  facing = facing === 'user' ? 'environment' : 'user';
+  $('mirrorOn').checked = facing === 'user';          // front camera = mirror, back camera = real view
+  handsState = {}; shownHands = []; armState = {}; shownArms = [];
+  openCam().catch(function () {});
+};
 function status(t) { var el = $('camStatus'), live = t.indexOf('\u2714') >= 0; el.textContent = t; el.className = 'pill' + (live ? ' live' : ''); $('onair').classList.toggle('hidden', !live); }
 
 function openCam() {
   if (localStream) localStream.getTracks().forEach(function (t) { t.stop(); });
   return navigator.mediaDevices.getUserMedia({
-    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false
+    video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60, min: 30 } }, audio: false
   }).then(function (s) { localStream = s; $('local').srcObject = s; return $('local').play().catch(function () {}); });
 }
 function setSize() {
@@ -413,23 +510,70 @@ function setSize() {
   out.width = Math.round(vw * k); out.height = Math.round(vh * k);
 }
 
-function getSegmenter() {
-  return import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs').then(function (mp) {
-    return mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm').then(function (vision) {
-      var base = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
-      function make(delegate) {
-        return mp.ImageSegmenter.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: base, delegate: delegate },
-          runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false });
-      }
-      return make('GPU').catch(function () { return make('CPU'); });
+// one shared download of the MediaPipe runtime for the person cutout, hand tracker and arm tracker
+var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+var MP_MODELS = 'https://storage.googleapis.com/mediapipe-models/';
+var mpPromise = null;
+function getMP() {
+  if (!mpPromise) {
+    mpPromise = import(MP_BASE + '/vision_bundle.mjs').then(function (mp) {
+      return mp.FilesetResolver.forVisionTasks(MP_BASE + '/wasm').then(function (vision) { return { mp: mp, vision: vision }; });
     });
+  }
+  return mpPromise;
+}
+function getSegmenter() {
+  return getMP().then(function (o) {
+    var base = MP_MODELS + 'image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+    function make(delegate) {
+      return o.mp.ImageSegmenter.createFromOptions(o.vision, {
+        baseOptions: { modelAssetPath: base, delegate: delegate },
+        runningMode: 'VIDEO', outputConfidenceMasks: true, outputCategoryMask: false });
+    }
+    return make('GPU').catch(function () { return make('CPU'); });
+  });
+}
+function getHandTracker() {
+  return getMP().then(function (o) {
+    var base = MP_MODELS + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+    function make(delegate) {
+      return o.mp.HandLandmarker.createFromOptions(o.vision, {
+        baseOptions: { modelAssetPath: base, delegate: delegate },
+        runningMode: 'VIDEO', numHands: 2,
+        minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.6 });
+    }
+    return make('GPU').catch(function () { return make('CPU'); });
+  });
+}
+// second hand model used on zoomed, upright crops around each wrist (found by the arm tracker)
+function getRoiHandTracker() {
+  return getMP().then(function (o) {
+    var base = MP_MODELS + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+    function make(delegate) {
+      return o.mp.HandLandmarker.createFromOptions(o.vision, {
+        baseOptions: { modelAssetPath: base, delegate: delegate },
+        runningMode: 'IMAGE', numHands: 2,
+        minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4 });
+    }
+    return make('GPU').catch(function () { return make('CPU'); });
+  });
+}
+function getPoseTracker() {
+  return getMP().then(function (o) {
+    var base = MP_MODELS + 'pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
+    function make(delegate) {
+      return o.mp.PoseLandmarker.createFromOptions(o.vision, {
+        baseOptions: { modelAssetPath: base, delegate: delegate },
+        runningMode: 'VIDEO', numPoses: 1,
+        minPoseDetectionConfidence: 0.6, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+    }
+    return make('GPU').catch(function () { return make('CPU'); });
   });
 }
 
 var rect = null, usedRect = null, maskRect = null, lostFrames = 0, resetPrev = false;
 var segCv = document.createElement('canvas'), segCtx = segCv.getContext('2d');
-var SEG_LONG = { 640: 288, 960: 384, 1280: 512 };   // size of the picture given to the AI (long side)
+var SEG_LONG = { 640: 384, 960: 512, 1280: 640 };   // size of the picture given to the AI (long side)
 
 function clampRect(x, y, w, h, vw, vh) {
   x = Math.max(0, x); y = Math.max(0, y); w = Math.min(vw - x, w); h = Math.min(vh - y, h);
@@ -481,12 +625,300 @@ function updateRect(mw, mh, minX, maxX, minY, maxY, count) {
   if (!inside || tooBig) { rect = clampRect(need.x - need.w * 0.08, need.y - need.h * 0.08, need.w * 1.16, need.h * 1.16, vw, vh); resetPrev = true; }
 }
 
+/* =====================================================================
+   BODY TRACKING: hands, fingers, forearms and elbows
+   How it gets more accurate than a plain hand tracker:
+   1. A pose model finds shoulder, elbow and wrist of each arm.
+   2. Every hand found is matched to the wrist of an arm. That fixes
+      left/right (anatomical, not guessed) and rejects stray detections.
+   3. If a hand is missing or small, the camera picture is cropped around
+      the wrist, rotated so the forearm points up, zoomed, and given to a
+      second hand model. Upright and big hands are found far more reliably.
+   4. One Euro filter on every point: steady when still, no lag when fast.
+   5. Finger open/closed from real 3D joint angles with hysteresis.
+   ===================================================================== */
+var HAND_LINES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+var TIPS = [4, 8, 12, 16, 20], TIPCOL = ['#ff6b6b', '#ffd45e', '#37d6b4', '#4fb0ff', '#c58bff'];
+var FLET = ['T', 'I', 'M', 'R', 'P'];
+var GEMOJI = { 'Open palm': '\u270B', 'Fist': '\u270A', 'Pointing': '\u261D\uFE0F', 'Peace': '\u270C\uFE0F', 'Thumbs up': '\uD83D\uDC4D', 'Thumbs down': '\uD83D\uDC4E', 'Pinch': '\uD83E\uDD0F', 'OK': '\uD83D\uDC4C', 'Rock': '\uD83E\uDD18' };
+var ARM_IDS = { Left: [11, 13, 15], Right: [12, 14, 16] };      // pose model: shoulder, elbow, wrist (anatomical sides)
+var handsState = {}, shownHands = [], armState = {}, shownArms = [], lastSwipeT = 0, lastSwipe = '', lastSig = '', lastSentT = 0, lastInfoT = 0;
+var roiCv = document.createElement('canvas'); roiCv.width = roiCv.height = 384;
+var roiCtx = roiCv.getContext('2d');
+
+function alphaOf(cut, dt) { var tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+function euro(f, x, t) {
+  if (f.t === undefined) { f.t = t; f.x = x; f.dx = 0; return x; }
+  var dt = Math.max(0.001, (t - f.t) / 1000); f.t = t;
+  var dx = (x - f.x) / dt; f.dx += alphaOf(1, dt) * (dx - f.dx);
+  var cut = 1.0 + 25 * Math.abs(f.dx);
+  f.x += alphaOf(cut * 4 + 30, dt) * (x - f.x);
+  return f.x;
+}
+function dist3(a, b) { var x = a.x - b.x, y = a.y - b.y, z = a.z - b.z; return Math.sqrt(x * x + y * y + z * z); }
+function angle3(a, b, c) {
+  var ux = a.x - b.x, uy = a.y - b.y, uz = a.z - b.z, vx = c.x - b.x, vy = c.y - b.y, vz = c.z - b.z;
+  var m = Math.sqrt(ux * ux + uy * uy + uz * uz) * Math.sqrt(vx * vx + vy * vy + vz * vz) || 1e-6;
+  return Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / m))) * 180 / Math.PI;
+}
+function fpt(st, idx, p, now) {
+  var b = idx * 3;
+  if (!st.f[b]) { st.f[b] = {}; st.f[b + 1] = {}; st.f[b + 2] = {}; }
+  return { x: euro(st.f[b], p.x, now), y: euro(st.f[b + 1], p.y, now), z: euro(st.f[b + 2], p.z || 0, now), v: p.visibility };
+}
+
+function classify(st, w, sm) {
+  var palm = dist3(w[0], w[9]) || 1e-6, defs = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]], f;
+  for (f = 1; f <= 4; f++) {
+    var d = defs[f - 1], a = angle3(w[d[0]], w[d[1]], w[d[2]]), far = dist3(w[0], w[d[3]]) > dist3(w[0], w[d[1]]);
+    var a2 = angle3(w[d[1]], w[d[2]], w[d[3]]);
+    st.fing[f] = st.fing[f] ? (a > 135 && far) : (a > 155 && a2 > 150 && far);     // two thresholds = no flicker
+  }
+  var aT = angle3(w[2], w[3], w[4]), dT = dist3(w[4], w[5]) / palm;
+  st.fing[0] = st.fing[0] ? (aT > 130 && dT > 0.5) : (aT > 150 && dT > 0.65);
+  var dp = dist3(w[4], w[8]) / palm;
+  st.pinch = st.pinch ? dp < 0.5 : dp < 0.32;
+  st.pinchAmt = Math.max(0, Math.min(1, 1 - (dp - 0.2) / 0.8));        // 1 = touching, 0 = wide open
+  var t = st.fing[0], i = st.fing[1], m = st.fing[2], r = st.fing[3], p = st.fing[4], n = (t ? 1 : 0) + (i ? 1 : 0) + (m ? 1 : 0) + (r ? 1 : 0) + (p ? 1 : 0);
+  var g = 'Hand';
+  if (st.pinch && m && r && p) g = 'OK';
+  else if (st.pinch) g = 'Pinch';
+  else if (n === 5) g = 'Open palm';
+  else if (n === 0) g = 'Fist';
+  else if (i && !m && !r && !p && !t) g = 'Pointing';
+  else if (i && m && !r && !p) g = 'Peace';
+  else if (i && p && !m && !r) g = 'Rock';
+  else if (t && !i && !m && !r && !p) g = sm[4].y < sm[2].y ? 'Thumbs up' : 'Thumbs down';
+  else if (n === 3 && i && m && r) g = 'Three';
+  else if (n === 4 && !t) g = 'Four';
+  st.gesture = g; st.count = n;
+}
+
+function cycleBg(dir) {
+  var sel = $('bgSel'), n = sel.options.length, idx = sel.selectedIndex;
+  if (n < 2) return;
+  var nv = sel.options[(idx + dir + n) % n].value;
+  setBg(nv); if (camConn && camConn.open) camConn.send({ bg: nv });
+}
+
+/* ----- arms: shoulder, elbow, wrist from the pose model ----- */
+function readArms(pr, now, vw, vh) {
+  var arms = [];
+  ['Left', 'Right'].forEach(function (side) {
+    var st = armState[side] || (armState[side] = { f: [], miss: 0, ang: null }), ok = false;
+    if (pr && pr.landmarks && pr.landmarks.length) {
+      var P = pr.landmarks[0], PW = pr.worldLandmarks && pr.worldLandmarks[0], id = ARM_IDS[side];
+      var s = P[id[0]], e = P[id[1]], w = P[id[2]];
+      if (e.visibility > 0.5 && w.visibility > 0.5) {
+        ok = true; st.miss = 0;
+        var raw = [fpt(st, 0, s, now), fpt(st, 1, e, now), fpt(st, 2, w, now)];      // camera picture coordinates
+        var sOk = s.visibility > 0.4;
+        if (PW && sOk) {
+          var a = angle3(PW[id[0]], PW[id[1]], PW[id[2]]);
+          st.ang = st.ang == null ? a : st.ang + (a - st.ang) * 0.7;                // real 3D elbow angle, smoothed
+        } else st.ang = null;
+        var fx = (raw[2].x - raw[1].x) * vw * (MIR ? -1 : 1), fy = (raw[2].y - raw[1].y) * vh;
+        var fl = Math.hypot((raw[2].x - raw[1].x) * vw, fy), deg = Math.atan2(-fy, fx) * 180 / Math.PI, fa;
+        if (deg >= 45 && deg < 135) fa = 'up'; else if (deg < -45 && deg >= -135) fa = 'down'; else if (Math.abs(deg) < 45) fa = 'right'; else fa = 'left';
+        if (PW) {
+          var dz = PW[id[2]].z - PW[id[1]].z, len = dist3(PW[id[2]], PW[id[1]]) || 1;
+          if (Math.abs(dz) / len > 0.8) fa = dz < 0 ? 'toward camera' : 'away';
+        }
+        var pts = raw.map(function (p) { return { x: MIR ? 1 - p.x : p.x, y: p.y, v: p.v }; });
+        arms.push({ side: side, raw: raw, pts: pts, ang: st.ang, fa: fa, fl: fl, raised: sOk && raw[2].y < raw[0].y - 0.02, shoulder: sOk });
+      }
+    }
+    if (!ok && ++st.miss > 8) { st.f = []; st.ang = null; }
+  });
+  return arms;
+}
+
+/* ----- hand search on a zoomed, upright crop around a wrist ----- */
+function roiHand(v, arm) {
+  var vw = v.videoWidth, vh = v.videoHeight, e = arm.raw[1], w = arm.raw[2];
+  var fx = (w.x - e.x) * vw, fy = (w.y - e.y) * vh, fl = Math.hypot(fx, fy);
+  if (fl < 8) return null;
+  var ux = fx / fl, uy = fy / fl, cx = w.x * vw + ux * fl * 0.38, cy = w.y * vh + uy * fl * 0.38;   // centre of the hand
+  var s = Math.max(140, Math.min(Math.min(vw, vh) * 1.2, fl * 1.4)), sc = 384 / s, rot = -Math.PI / 2 - Math.atan2(uy, ux);  // rotate so fingers point up
+  roiCtx.setTransform(1, 0, 0, 1, 0, 0); roiCtx.fillStyle = '#000'; roiCtx.fillRect(0, 0, 384, 384);
+  roiCtx.translate(192, 192); roiCtx.rotate(rot); roiCtx.scale(sc, sc); roiCtx.translate(-cx, -cy);
+  roiCtx.drawImage(v, 0, 0, vw, vh);
+  roiCtx.setTransform(1, 0, 0, 1, 0, 0);
+  var res; try { res = handRoi.detect(roiCv); } catch (er) { return null; }
+  if (!res || !res.landmarks || !res.landmarks.length) return null;
+  var co = Math.cos(rot), si = Math.sin(rot), best = null, bd = 1e9;
+  res.landmarks.forEach(function (L, i) {
+    var mapped = L.map(function (p) {
+      var dx = (p.x * 384 - 192) / sc, dy = (p.y * 384 - 192) / sc;
+      return { x: (cx + dx * co + dy * si) / vw, y: (cy - dx * si + dy * co) / vh, z: p.z };
+    });
+    var d = Math.hypot((mapped[0].x - w.x) * vw, (mapped[0].y - w.y) * vh);
+    if (d < bd) { bd = d; best = { lm: mapped, wl: res.worldLandmarks && res.worldLandmarks[i] }; }
+  });
+  return bd < fl * 0.6 ? best : null;
+}
+function palmPx(lm, vw, vh) { return Math.hypot((lm[0].x - lm[9].x) * vw, (lm[0].y - lm[9].y) * vh); }
+
+function trackBody(v, now) {
+  var vw = v.videoWidth, vh = v.videoHeight, pr = null, hr = null, i;
+  var armOn = $('armOn').checked, handOn = $('handOn').checked;
+  if (pose && armOn) { try { pr = pose.detectForVideo(v, now); } catch (e) {} }
+  var arms = readArms(pr, now, vw, vh);
+  if (hand && handOn) { try { hr = hand.detectForVideo(v, now); } catch (e) {} }
+  var full = [];
+  if (hr && hr.landmarks) for (i = 0; i < hr.landmarks.length; i++) {
+    full.push({ lm: hr.landmarks[i], wl: hr.worldLandmarks && hr.worldLandmarks[i], raw: hr.handedness[i] && hr.handedness[i][0] ? hr.handedness[i][0].categoryName : 'Left' });
+  }
+  var items = [], used = {}, taken = {};
+  if (handOn) arms.forEach(function (arm) {
+    var wx = arm.raw[2].x * vw, wy = arm.raw[2].y * vh, best = -1, bd = 1e9, k;
+    for (k = 0; k < full.length; k++) {
+      if (used[k]) continue;
+      var d = Math.hypot(full[k].lm[0].x * vw - wx, full[k].lm[0].y * vh - wy);
+      if (d < bd) { bd = d; best = k; }
+    }
+    var chosen = null;
+    if (best >= 0 && bd < Math.max(arm.fl * 0.7, vw * 0.04)) { used[best] = 1; chosen = full[best]; }
+    var tiny = chosen && palmPx(chosen.lm, vw, vh) < vw * 0.05;
+    if (handRoi && (!chosen || tiny)) { var r = roiHand(v, arm); if (r) chosen = r; }
+    if (chosen) { items.push({ label: arm.side, lm: chosen.lm, wl: chosen.wl }); taken[arm.side] = 1; }
+  });
+  full.forEach(function (h, k) {
+    if (used[k]) return;
+    var near = items.some(function (it) { return Math.hypot((it.lm[0].x - h.lm[0].x) * vw, (it.lm[0].y - h.lm[0].y) * vh) < Math.max(20, palmPx(h.lm, vw, vh)); });
+    if (near) return;
+    var label = h.raw === 'Left' ? 'Right' : 'Left';                    // camera picture is not mirrored, so swap
+    if (taken[label]) { label = label === 'Left' ? 'Right' : 'Left'; if (taken[label]) return; }
+    taken[label] = 1; items.push({ label: label, lm: h.lm, wl: h.wl });
+  });
+  shownArms = arms;
+  processHands(items, now);
+}
+
+function processHands(items, now) {
+  var seen = {}, list = [], i, k;
+  items.forEach(function (it, idx) {
+    var key = it.label; if (seen[key]) key = it.label + idx; seen[key] = 1;
+    var st = handsState[key];
+    if (!st) st = handsState[key] = { f: [], fing: [false, false, false, false, false], pinch: false, pinchAmt: 0, hist: [], miss: 0, gesture: 'Hand', count: 0 };
+    st.miss = 0;
+    var sm = [];
+    for (k = 0; k < 21; k++) {
+      var p = it.lm[k];
+      if (!st.f[k * 3]) { st.f[k * 3] = {}; st.f[k * 3 + 1] = {}; st.f[k * 3 + 2] = {}; }
+      var fx = euro(st.f[k * 3], p.x, now);
+      sm.push({ x: MIR ? 1 - fx : fx, y: euro(st.f[k * 3 + 1], p.y, now), z: euro(st.f[k * 3 + 2], p.z, now) });   // x is in what you see on screen
+    }
+    classify(st, it.wl || it.lm, sm);
+    if (!ytOpen && now - ytLastT > 1500) { abpHover = false;
+      var tx = sm[8].x, ty = sm[8].y;
+      abpHover = (tx > ABP.x - 0.03 && tx < ABP.x + ABP.w + 0.03 && ty > ABP.y - 0.05 && ty < ABP.y + ABP.h + 0.05);
+      if (abpHover && st.fing[1]) phoneYT(true);
+    }
+    st.gHist = (st.gHist || []).concat(st.gesture).slice(-3);
+    var gc = {}, gbest = st.gesture, gn = 0;
+    st.gHist.forEach(function (g) { gc[g] = (gc[g] || 0) + 1; if (gc[g] > gn) { gn = gc[g]; gbest = g; } });
+    st.gesture = gbest;
+    // swipe: fast sideways or up/down movement of the palm with an open hand (directions as seen on screen)
+    var cx = 0, cy = 0, ids = [0, 5, 9, 13, 17];
+    ids.forEach(function (q) { cx += sm[q].x / 5; cy += sm[q].y / 5; });
+    st.hist.push({ t: now, x: cx, y: cy });
+    while (st.hist.length && now - st.hist[0].t > 450) st.hist.shift();
+    st.cx = cx; st.cy = cy;
+    if (st.hist.length > 4 && st.count >= 3 && now - lastSwipeT > 900) {
+      var o = st.hist[0], dx = cx - o.x, dy = cy - o.y, dir = '';
+      if (Math.abs(dx) > 0.25 && Math.abs(dx) > 1.8 * Math.abs(dy)) dir = dx > 0 ? 'right' : 'left';
+      else if (Math.abs(dy) > 0.25 && Math.abs(dy) > 1.8 * Math.abs(dx)) dir = dy > 0 ? 'down' : 'up';
+      if (dir) {
+        lastSwipeT = now; lastSwipe = dir; st.hist = [];
+        if (ytOpen && (dir === 'left' || dir === 'right')) phoneYT(false);
+        if ($('handCtl').checked && (dir === 'left' || dir === 'right')) cycleBg(dir === 'right' ? 1 : -1);
+      }
+    }
+    list.push({ key: key, label: it.label, lm: sm, st: st });
+  });
+  for (var hk in handsState) if (!seen[hk]) { if (++handsState[hk].miss > 6) delete handsState[hk]; }
+  shownHands = list;
+  updateInfo(list, now);
+  sendHud(list, now);
+}
+
+function updateInfo(list, now) {
+  if (now - lastInfoT < 90) return; lastInfoT = now;
+  var el = $('handInfo'), parts = [];
+  list.forEach(function (h) {
+    var fs = h.st.fing.map(function (on, q) { return '<span class="' + (on ? 'on' : 'off') + '">' + FLET[q] + (on ? '\u25CF' : '\u25CB') + '</span>'; }).join(' ');
+    parts.push('<b>' + h.label + ' hand</b>: ' + (GEMOJI[h.st.gesture] || '') + ' ' + h.st.gesture + ' &nbsp;' + fs + (h.st.pinch ? ' &nbsp;pinch ' + Math.round(h.st.pinchAmt * 100) + '%' : ''));
+  });
+  shownArms.forEach(function (a) {
+    parts.push('<b>' + a.side + ' arm</b>: elbow ' + (a.ang == null ? '?' : Math.round(a.ang) + '\u00B0') + ' &middot; forearm ' + a.fa + (a.raised ? ' &middot; raised' : ''));
+  });
+  if (!parts.length) { el.innerHTML = 'No hand or arm seen. Step back so your elbows are in the picture.'; return; }
+  el.innerHTML = parts.join('<br>') + (Date.now() - lastSwipeT < 1500 && lastSwipe ? '<br>Swipe ' + lastSwipe : '');
+}
+
+function sendHud(list, now) {
+  if (!camConn || !camConn.open) return;
+  var sw = (performance.now() - lastSwipeT < 1500 && lastSwipe) ? lastSwipe : '';
+  var hud = {
+    hands: list.map(function (h) { return { h: h.label, g: (GEMOJI[h.st.gesture] ? GEMOJI[h.st.gesture] + ' ' : '') + h.st.gesture, f: h.st.fing.map(function (x) { return x ? 1 : 0; }) }; }),
+    arms: shownArms.map(function (a) { return { s: a.side, e: a.ang == null ? null : Math.round(a.ang / 5) * 5, f: a.fa }; }),
+    swipe: sw };
+  var sig = JSON.stringify(hud), any = list.length || shownArms.length;
+  if ((sig !== lastSig && now - lastSentT > 30) || (any && now - lastSentT > 1000)) { lastSig = sig; lastSentT = now; try { camConn.send({ hud: hud }); } catch (e) {} }
+}
+
+function drawTag(txt, x, y, fs, s) {
+  ctx.font = '700 ' + fs + 'px sans-serif';
+  var w = out.width, tw = ctx.measureText(txt).width + 16 * s, tx = Math.min(w - tw - 4, Math.max(4, x - tw / 2)), ty = Math.max(4, y);
+  ctx.fillStyle = 'rgba(13,18,32,.78)'; ctx.fillRect(tx, ty, tw, fs * 1.6);
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, tx + 8 * s, ty + fs * 0.8);
+}
+
+function drawHands() {
+  if ((!shownHands.length && !shownArms.length) || !$('handDraw').checked) return;
+  var w = out.width, h = out.height, s = Math.max(0.6, w / 960);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // arms first (shoulder - elbow - wrist), so the hands sit on top
+  shownArms.forEach(function (a) {
+    var p = a.pts, col = a.side === 'Left' ? '#4fb0ff' : '#ff9a3c';
+    ctx.strokeStyle = col; ctx.lineWidth = 8 * s; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5 * s;
+    ctx.beginPath();
+    if (a.shoulder) { ctx.moveTo(p[0].x * w, p[0].y * h); ctx.lineTo(p[1].x * w, p[1].y * h); } else ctx.moveTo(p[1].x * w, p[1].y * h);
+    ctx.lineTo(p[2].x * w, p[2].y * h); ctx.stroke(); ctx.shadowBlur = 0;
+    [0, 1, 2].forEach(function (q) {
+      if (q === 0 && !a.shoulder) return;
+      ctx.fillStyle = q === 1 ? '#ffffff' : col; ctx.strokeStyle = q === 1 ? col : '#ffffff'; ctx.lineWidth = 3 * s;
+      ctx.beginPath(); ctx.arc(p[q].x * w, p[q].y * h, (q === 1 ? 10 : 7) * s, 0, 6.2832); ctx.fill(); ctx.stroke();
+    });
+    if (a.ang != null) drawTag(Math.round(a.ang) + '\u00B0', p[1].x * w, p[1].y * h + 14 * s, Math.round(17 * s), s);
+  });
+  shownHands.forEach(function (hd) {
+    var lm = hd.lm, minY = 1, minX = 1, q;
+    ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 4 * s;
+    ctx.beginPath();
+    HAND_LINES.forEach(function (l) { ctx.moveTo(lm[l[0]].x * w, lm[l[0]].y * h); ctx.lineTo(lm[l[1]].x * w, lm[l[1]].y * h); });
+    ctx.stroke(); ctx.shadowBlur = 0;
+    for (q = 0; q < 21; q++) {
+      var ti = TIPS.indexOf(q);
+      ctx.fillStyle = ti >= 0 ? TIPCOL[ti] : '#ffffff';
+      ctx.beginPath(); ctx.arc(lm[q].x * w, lm[q].y * h, (ti >= 0 ? 6 : 3.5) * s, 0, 6.2832); ctx.fill();
+      if (lm[q].y < minY) { minY = lm[q].y; minX = lm[q].x; }
+    }
+    var fs = Math.round(18 * s);
+    drawTag(hd.label + ': ' + hd.st.gesture, minX * w, minY * h - fs * 2.2, fs, s);
+  });
+  ctx.restore();
+}
+
 function paintBg(w, h, video) {
   var mode = cfg.bg;
   if (mode === 'blur') {
     var sw = Math.max(16, w >> 4), sh = Math.max(9, h >> 4);
     if (small.width !== sw) { small.width = sw; small.height = sh; }
-    sctx.drawImage(video, 0, 0, sw, sh); ctx.drawImage(small, 0, 0, w, h);
+    sctx.drawImage(video, 0, 0, sw, sh);
+    if (MIR) { ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(small, 0, 0, w, h); ctx.restore(); }   // blurred backdrop is mirrored too
+    else ctx.drawImage(small, 0, 0, w, h);
   } else if (mode.indexOf('color:') === 0) { ctx.fillStyle = mode.slice(6); ctx.fillRect(0, 0, w, h); }
   else if (mode.indexOf('grad:') === 0) {
     var st = GRADS[mode.slice(5)] || GRADS.night, g = ctx.createLinearGradient(0, 0, 0, h);
@@ -502,10 +934,12 @@ function paintBg(w, h, video) {
 function composite(video) {
   var w = out.width, h = out.height;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.clearRect(0, 0, w, h);
+  if (MIR) { ctx.translate(w, 0); ctx.scale(-1, 1); }                     // mirror only the camera picture (backgrounds and text stay normal)
   if (cfg.bg === 'none' || !maskReady) { ctx.drawImage(video, 0, 0, w, h); ctx.restore(); return; }
   var vw = video.videoWidth || w, vh = video.videoHeight || h, sx = w / vw, sy = h / vh, r = maskRect || { x: 0, y: 0, w: vw, h: vh };
   ctx.drawImage(maskCv, r.x * sx, r.y * sy, r.w * sx, r.h * sy);
   ctx.globalCompositeOperation = 'source-in'; ctx.drawImage(video, 0, 0, w, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'destination-over'; paintBg(w, h, video);
   ctx.restore();
 }
@@ -515,6 +949,7 @@ function loop() {
     if (!running) return;
     if (v.readyState >= 2 && v.currentTime !== last) {
       last = v.currentTime;
+      MIR = $('mirrorOn').checked;
       if (cfg.bg !== 'none' && seg) {
         try {
           var vw = v.videoWidth, vh = v.videoHeight, r = rect || { x: 0, y: 0, w: vw, h: vh };
@@ -526,7 +961,14 @@ function loop() {
           seg.segmentForVideo(segCv, performance.now(), updateMask);
         } catch (e) {}
       }
+      if ((hand && $('handOn').checked) || (pose && $('armOn').checked)) {
+        try { trackBody(v, performance.now()); } catch (e) {}   // full camera picture = best detail
+      } else if (shownHands.length || shownArms.length) {
+        shownHands = []; shownArms = []; handsState = {}; armState = {};
+        updateInfo([], performance.now()); sendHud([], performance.now());
+      }
       composite(v);
+      if (!shownHands.length) abpHover = false; drawHands(); drawAbp();
     }
     if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
   }
@@ -540,10 +982,18 @@ $('btnConnect').onclick = function () {
   status('Starting camera...');
   openCam().then(function () {
     status('Loading AI...');
-    return getSegmenter().then(function (s) { seg = s; }).catch(function () { seg = null; cfg.bg = 'none'; $('bgSel').value = 'none'; status('AI could not load, sending plain video'); });
+    seg = null; cfg.bg = 'none';
+  }).then(function () {
+    status('Loading hand tracking...');
+    return getHandTracker().then(function (h) { hand = h; }).catch(function () { hand = null; $('handInfo').textContent = 'Hand tracking could not load (check internet).'; });
+  }).then(function () {
+    status('Loading arm tracking...');
+    return getPoseTracker().then(function (p) { pose = p; }).catch(function () { pose = null; });
+  }).then(function () {
+    return getRoiHandTracker().then(function (h) { handRoi = h; }).catch(function () { handRoi = null; });
   }).then(function () {
     setSize(); running = true; loop();
-    var stream = out.captureStream(30);
+    var stream = out.captureStream(60);
     camPeer = new Peer(undefined, PEER_CONFIG);
     camPeer.on('open', function () {
       camConn = camPeer.connect(PREFIX + code, { reliable: true });
